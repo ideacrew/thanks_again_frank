@@ -4,10 +4,18 @@ require 'set'
 
 module ThanksAgainFrank
   class BranchInfectionChecker
-    def initialize(octokit, org, project, package_list)
+    CHECKABLE_PROJECTS = [
+      "enroll",
+      "fdsh_gateway",
+      "medicaid_gateway",
+    ]
+
+    def initialize(octokit, org, project, package_list, output_csv)
+      @project_name = project
       @repo_name = [org,project].join("/")
       @octokit = octokit
       @infected_list = package_list
+      @output = output_csv
     end
 
     def run_checks(tags_or_branches)
@@ -46,14 +54,20 @@ module ThanksAgainFrank
 
     def run_check_on_working_directory(tob)
       puts "----> Running checks"
+      unless CHECKABLE_PROJECTS.include?(@project_name)
+        @output << [@project_name, tob, "candidate"]
+        return
+      end
       if File.exist?("current_project/yarn.lock")
         return if check_yarn_packages(tob)
       end
       if File.exist?("current_project/.github/workflows/discussion.yaml")
         puts "!!!!! #{@repo_name} #{tob} is INFECTED"
+        @output << [@project_name, tob, "INFECTED"]
         return
       end
-      puts "!!!!! #{@repo_name} #{tob} is CLEAN"
+      @output << [@project_name, tob, "clean"]
+      puts "----> #{@repo_name} #{tob} is CLEAN"
     end
 
     def check_yarn_packages(tob)
@@ -70,6 +84,7 @@ module ThanksAgainFrank
         if (@infected_list & p_list).any?
           puts((@infected_list & p_list).inspect)
           puts "!!!!! #{@repo_name} #{tob} is INFECTED"
+          @output << [@project_name, tob, "INFECTED"]
           return true
         end
       end

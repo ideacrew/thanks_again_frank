@@ -1,4 +1,5 @@
 require_relative "thanks_again_frank/branch_infection_checker"
+require_relative "thanks_again_frank/repository_enumerator"
 
 module ThanksAgainFrank
 end
