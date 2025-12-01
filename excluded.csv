@@ -1,11 +1,18 @@
 Org,Repository,Reason
 dchbx,dchbx_k8s,Does not currently use NPM
+dchbx,edi_journal,Does not currently use NPM
+dchbx,hbx_enterprise,Does not currently use NPM
 health-connector,mhc_k8s,Does not currently use NPM
 ideacrew,acapi,Does not currently use NPM
-ideacrew,dwh,Does not currently use NPM
 ideacrew,cme_k8s,Does not currently use NPM
+ideacrew,dwh,Does not currently use NPM
+ideacrew,data_bridge,Does not currently use NPM
+ideacrew,edi_journal,Does not currently use NPM
+ideacrew,hbx_enterprise,Does not currently use NPM
+ideacrew,ic-github-actions,Does not currently use NPM
 ideacrew,sbe_product_dac,Does not currently use NPM
 ideacrew,sbe-dac-test-company,Does not currently use NPM
 ideacrew,sbe-dac-test-client,Does not currently use NPM
 ideacrew,sbe-dac-test-public,Does not currently use NPM
 ideacrew,sbe_k8s_integration,Does not currently use NPM
+ideacrew,thanks_again_frank,Does not currently use NPM

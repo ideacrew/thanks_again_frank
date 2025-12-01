@@ -1,0 +1,4 @@
+require_relative "thanks_again_frank/branch_infection_checker"
+
+module ThanksAgainFrank
+end
