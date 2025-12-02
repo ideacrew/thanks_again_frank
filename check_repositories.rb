@@ -2,12 +2,15 @@ require 'octokit'
 require 'csv'
 require 'git'
 require_relative "lib/thanks_again_frank"
+require 'async'
 
-client = Octokit::Client.new(:access_token => '< your token here >')
+client = Octokit::Client.new(:access_token => '< your github token >')
 
 client.auto_paginate = true
 
 org_list = ['dchbx', 'health-connector', 'ideacrew']
+
+a_mutex = Mutex.new
 
 ignore_set = {}
 CSV.foreach("excluded.csv", headers: true) do |row|
@@ -34,12 +37,25 @@ org_list.each do |c|
   end
 end
 
-needs_branches_checked.each_pair do |c, ps|
+branch_check_list = Hash.new { |h,k| h[k] = Array.new }
+
+Async do |task|
+  needs_branches_checked.each_pair do |c, ps|
+    ps.each_pair do |proj, bs|
+      task.async do
+        checker = ThanksAgainFrank::BranchInfectionChecker.new(client, c, proj, ap_list, a_mutex)
+        result_list = checker.run_checks(bs)
+        branch_check_list[c] = branch_check_list[c] + result_list
+      end
+    end
+  end
+end
+
+branch_check_list.each_pair do |c, ps|
   CSV.open("#{c}_branches.csv", "wb") do |csv|
     csv << ["Repository", "Branch Name", "Status"]
-    ps.each_pair do |proj, bs|
-      checker = ThanksAgainFrank::BranchInfectionChecker.new(client, c, proj, ap_list, csv)
-      checker.run_checks(bs)
+    ps.each do |pb|
+      csv << pb
     end
   end
 end

@@ -1,6 +1,8 @@
 require "csv"
 require "octokit"
 require "git"
+require "securerandom"
+require "async"
 
 module ThanksAgainFrank
   class RepositoryEnumerator
@@ -32,37 +34,51 @@ module ThanksAgainFrank
           end
         end
       end
-      FileUtils.rm_rf("current_project")
-      needs_branches_checked.each_pair do |k, v|
+      branch_check_list = Hash.new { |h,k| h[k] = Array.new }
+      Async do |task|
+        needs_branches_checked.each_pair do |k, v|
+          v.each do |rep|
+            task.async do
+              dir_name = SecureRandom.uuid.gsub("-","")
+              begin
+                repo_name = [k,rep.name].join("/")
+                puts "Cloning #{rep.full_name}..."
+                cloned = Git.clone(rep.ssh_url, dir_name)
+                puts "----> (#{rep.full_name}) Searching tags..."
+                cloned.fetch(tags: true)
+                selected_tags = cloned.tags.select do |tag|
+                  commit = cloned.gcommit(tag.objectish)
+                  latest_times = [commit.author_date, commit.committer_date].compact
+                  latest_times.any? ? (latest_times.max >= @threshold_time) : false
+                end
+                selected_tags.each do |st|
+                  branch_check_list[k] = branch_check_list[k] + [[rep.name, st.name, "candidate"]]
+                end
+                puts "----> (#{rep.full_name}) Searching branches..."
+                remote_branches = cloned.branches.remote
+                selected_branches = remote_branches.select do |rb|
+                  commit = rb.gcommit
+                  latest_times = [commit.author_date, commit.committer_date].compact
+                  latest_times.any? ? (latest_times.max >= @threshold_time) : false
+                end
+                selected_branches.each do |sb|
+                  if sb.name != "HEAD"
+                    branch_check_list[k] = branch_check_list[k] + [[rep.name, sb.name, "candidate"]]
+                  end
+                end
+              ensure
+                FileUtils.rm_rf(dir_name)
+              end
+              puts "----> (#{rep.full_name}) DONE!"
+            end
+          end
+        end
+      end
+      branch_check_list.each_pair do |k, v|
         CSV.open("#{k}_potential_branches.csv", "wb") do |csv|
           csv << ["Repository", "Branch Name", "Status"]
-          v.each do |rep|
-            repo_name = [k,rep.name].join("/")
-            puts "Cloning #{rep.full_name}..."
-            cloned = Git.clone(rep.ssh_url, "current_project")
-            puts "----> Searching tags..."
-            cloned.fetch(tags: true)
-            selected_tags = cloned.tags.select do |tag|
-              commit = cloned.gcommit(tag.objectish)
-              latest_times = [commit.author_date, commit.committer_date].compact
-              latest_times.any? ? (latest_times.max >= @threshold_time) : false
-            end
-            selected_tags.each do |st|
-              csv << [rep.name, st.name, "candidate"]
-            end
-            puts "----> Searching branches..."
-            remote_branches = cloned.branches.remote
-            selected_branches = remote_branches.select do |rb|
-              commit = rb.gcommit
-              latest_times = [commit.author_date, commit.committer_date].compact
-              latest_times.any? ? (latest_times.max >= @threshold_time) : false
-            end
-            FileUtils.rm_rf("current_project")
-            selected_branches.each do |sb|
-              if sb.name != "HEAD"
-                csv << [rep.name, sb.name, "candidate"]
-              end
-            end
+          v.each do |r|
+            csv << r
           end
         end
       end
